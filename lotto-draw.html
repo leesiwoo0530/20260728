@@ -1,0 +1,650 @@
+﻿<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>로또 추첨기</title>
+  <style>
+    :root {
+      --blue: #0066cc;
+      --blue-press: #0071e3;
+      --ink: #16241a;
+      --muted: #617064;
+      --canvas: #f6fbf5;
+      --parchment: #eef8ee;
+      --hairline: #e0e0e0;
+      --tile-dark: #272729;
+      --tile-dark-2: #2a2a2c;
+      --on-dark: #ffffff;
+      --apple-red: #e5443c;
+      --apple-red-deep: #c92c28;
+      --leaf: #8ad36a;
+      --leaf-deep: #4d9d39;
+    }
+
+    * { box-sizing: border-box; }
+    html, body { margin: 0; min-height: 100%; }
+    body {
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "SF Pro Text", sans-serif;
+      color: var(--ink);
+      background:
+        radial-gradient(circle at 12% 14%, rgba(229, 68, 60, 0.14), transparent 18%),
+        radial-gradient(circle at 88% 10%, rgba(138, 211, 106, 0.16), transparent 16%),
+        radial-gradient(circle at 75% 82%, rgba(201, 44, 40, 0.10), transparent 20%),
+        linear-gradient(180deg, #f8fdf7 0%, var(--canvas) 100%);
+    }
+
+    .page {
+      min-height: 100vh;
+      display: grid;
+      grid-template-rows: auto auto 1fr auto;
+    }
+
+    .topbar {
+      height: 44px;
+      background: #000;
+      color: #fff;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 20px;
+      font-size: 12px;
+      letter-spacing: -0.12px;
+    }
+
+    .topbar .brand { font-weight: 600; }
+    .topbar .hint { opacity: 0.72; }
+
+    .hero {
+      background:
+        linear-gradient(180deg, rgba(255,255,255,0.86), rgba(255,255,255,0.62)),
+        radial-gradient(circle at 20% 20%, rgba(229, 68, 60, 0.10), transparent 24%),
+        radial-gradient(circle at 80% 10%, rgba(138, 211, 106, 0.14), transparent 22%),
+        var(--canvas);
+      padding: 80px 20px 24px;
+      display: grid;
+      place-items: center;
+    }
+
+    .hero-inner { width: min(980px, 100%); }
+
+    .eyebrow {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 18px;
+      padding: 8px 14px;
+      border-radius: 9999px;
+      background: rgba(138, 211, 106, 0.14);
+      color: #3f6c3a;
+      font-size: 14px;
+      line-height: 1.29;
+    }
+
+    .eyebrow .dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: linear-gradient(180deg, var(--apple-red), var(--apple-red-deep));
+      box-shadow: 0 0 0 4px rgba(229, 68, 60, 0.12);
+    }
+
+    h1 {
+      margin: 0;
+      font-size: clamp(40px, 5vw, 56px);
+      line-height: 1.07;
+      letter-spacing: -0.28px;
+      font-weight: 600;
+    }
+
+    .lead {
+      max-width: 700px;
+      margin: 16px 0 0;
+      font-size: 17px;
+      line-height: 1.47;
+      letter-spacing: -0.374px;
+      color: var(--ink);
+    }
+
+    .actions {
+      display: flex;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-top: 24px;
+    }
+
+    .btn {
+      border: 0;
+      border-radius: 9999px;
+      padding: 11px 22px;
+      font-size: 17px;
+      line-height: 1.47;
+      letter-spacing: -0.374px;
+      cursor: pointer;
+      transition: transform .15s ease, background-color .15s ease, opacity .15s ease;
+    }
+
+    .btn:active { transform: scale(0.95); }
+    .btn-primary {
+      background: var(--blue);
+      color: #fff;
+    }
+    .btn-primary:hover { background: var(--blue-press); }
+    .btn-secondary {
+      background: var(--canvas);
+      color: var(--blue);
+      border: 1px solid var(--blue);
+    }
+
+    .content {
+      display: grid;
+      grid-template-columns: 1.35fr 0.65fr;
+      gap: 0;
+      align-items: stretch;
+    }
+
+    .tile {
+      min-height: 420px;
+      padding: 80px;
+      border-top: 1px solid rgba(0,0,0,0.04);
+    }
+
+    .tile-dark { background: var(--tile-dark); color: var(--on-dark); }
+    .tile-dark-2 { background: var(--tile-dark-2); color: var(--on-dark); }
+    .tile-light { background: var(--canvas); color: var(--ink); }
+    .tile-parchment { background: var(--parchment); }
+
+    .section-title {
+      margin: 0 0 16px;
+      font-size: 40px;
+      line-height: 1.1;
+      letter-spacing: 0;
+      font-weight: 600;
+    }
+
+    .section-copy {
+      margin: 0 0 28px;
+      font-size: 17px;
+      line-height: 1.47;
+      letter-spacing: -0.374px;
+      max-width: 640px;
+    }
+
+    .balls {
+      display: grid;
+      grid-template-columns: repeat(6, minmax(0, 1fr));
+      gap: 18px;
+      margin-top: 30px;
+    }
+
+    .ball {
+      aspect-ratio: 1;
+      border-radius: 50%;
+      display: grid;
+      place-items: center;
+      font-size: 18px;
+      font-weight: 600;
+      color: #fff;
+      background: radial-gradient(circle at 30% 30%, #ff9b92 0%, var(--apple-red) 48%, var(--apple-red-deep) 100%);
+      box-shadow:
+        inset 0 3px 8px rgba(255,255,255,0.24),
+        0 10px 20px rgba(0,0,0,0.10);
+      transform: scale(0.96);
+      transition: transform .25s ease;
+    }
+
+    .ball.revealed { transform: scale(1); }
+    .ball.primary { background: radial-gradient(circle at 30% 30%, #ff9b92 0%, var(--apple-red) 48%, var(--apple-red-deep) 100%); }
+    .ball.bonus { background: radial-gradient(circle at 30% 30%, #dff5cf 0%, var(--leaf) 48%, var(--leaf-deep) 100%); color: #17310f; }
+
+    .result {
+      margin-top: 22px;
+      font-size: 17px;
+      line-height: 1.47;
+      letter-spacing: -0.374px;
+    }
+
+    .history-card {
+      background: var(--canvas);
+      border: 1px solid var(--hairline);
+      border-radius: 18px;
+      padding: 24px;
+      color: var(--ink);
+    }
+
+    .history-card h2 {
+      margin: 0 0 12px;
+      font-size: 21px;
+      line-height: 1.19;
+      letter-spacing: 0.231px;
+      font-weight: 600;
+    }
+
+    .history-list {
+      display: grid;
+      gap: 12px;
+    }
+
+    .history-item {
+      padding-top: 12px;
+      border-top: 1px solid var(--hairline);
+      font-size: 14px;
+      line-height: 1.43;
+      letter-spacing: -0.224px;
+      color: var(--muted);
+    }
+
+    .history-item strong { color: var(--ink); }
+
+    .chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 8px;
+    }
+
+    .chip {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 28px;
+      height: 28px;
+      padding: 0 10px;
+      border-radius: 9999px;
+      background: var(--parchment);
+      color: var(--ink);
+      font-size: 14px;
+      line-height: 1.29;
+      letter-spacing: -0.224px;
+      font-weight: 600;
+    }
+
+    .chip.blue {
+      background: var(--blue);
+      color: #fff;
+    }
+
+    .summary {
+      margin-top: 14px;
+      padding: 14px 16px;
+      border-radius: 18px;
+      background: rgba(229, 68, 60, 0.08);
+      color: var(--ink);
+      font-size: 14px;
+      line-height: 1.43;
+      letter-spacing: -0.224px;
+    }
+
+    .chat-card {
+      margin-top: 18px;
+      padding: 18px;
+      border-radius: 22px;
+      background: rgba(255,255,255,0.08);
+      border: 1px solid rgba(255,255,255,0.10);
+    }
+
+    .chat-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 12px;
+    }
+
+    .chat-title {
+      font-size: 21px;
+      line-height: 1.19;
+      letter-spacing: 0.231px;
+      font-weight: 600;
+      margin: 0;
+    }
+
+    .chat-status {
+      font-size: 12px;
+      line-height: 1.43;
+      color: var(--muted);
+    }
+
+    .chat-log {
+      height: 180px;
+      overflow: auto;
+      display: grid;
+      gap: 10px;
+      padding-right: 6px;
+      margin-bottom: 12px;
+    }
+
+    .bubble {
+      max-width: 85%;
+      padding: 12px 14px;
+      border-radius: 18px;
+      font-size: 14px;
+      line-height: 1.43;
+      letter-spacing: -0.224px;
+      white-space: pre-wrap;
+      word-break: keep-all;
+    }
+
+    .bubble.bot {
+      background: #ffffff;
+      color: var(--ink);
+      border: 1px solid var(--hairline);
+      justify-self: start;
+    }
+
+    .bubble.user {
+      background: var(--blue);
+      color: #fff;
+      justify-self: end;
+    }
+
+    .chat-form {
+      display: flex;
+      gap: 10px;
+    }
+
+    .chat-input {
+      flex: 1;
+      border: 1px solid var(--hairline);
+      border-radius: 9999px;
+      padding: 12px 16px;
+      font: inherit;
+      font-size: 14px;
+      outline: none;
+      background: #fff;
+      color: var(--ink);
+    }
+
+    .chat-send {
+      border: 0;
+      border-radius: 9999px;
+      padding: 12px 16px;
+      background: var(--blue);
+      color: #fff;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .footer {
+      background: var(--parchment);
+      color: var(--muted);
+      padding: 32px 20px 48px;
+      font-size: 12px;
+      line-height: 1.43;
+      letter-spacing: -0.12px;
+      border-top: 1px solid var(--hairline);
+    }
+
+    .orchard {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-top: 20px;
+      color: #3d5d3c;
+      font-size: 14px;
+      line-height: 1.29;
+    }
+
+    .orchard span {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 8px 12px;
+      border-radius: 9999px;
+      background: rgba(138, 211, 106, 0.12);
+    }
+
+    .orchard span::before {
+      content: "";
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: linear-gradient(180deg, var(--apple-red), var(--apple-red-deep));
+    }
+
+    .status-flag {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      margin-top: 14px;
+      font-size: 14px;
+      line-height: 1.29;
+      color: var(--muted);
+    }
+
+    .status-flag::before {
+      content: "";
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--blue);
+    }
+
+    .footer-inner {
+      width: min(980px, 100%);
+      margin: 0 auto;
+    }
+
+    @media (max-width: 834px) {
+      .content { grid-template-columns: 1fr; }
+      .tile { padding: 48px 20px; }
+      .balls { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+      .section-title { font-size: 34px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="page">
+    <header class="topbar">
+      <div class="brand">Lotto Draw</div>
+      <div class="hint">Apple-style minimal UI</div>
+    </header>
+
+    <main>
+      <section class="hero">
+        <div class="hero-inner">
+          <div class="eyebrow"><span class="dot"></span> Apple design system applied</div>
+          <h1>로또 추첨기</h1>
+          <p class="lead">
+            디자인 문서의 규칙을 반영해 UI를 조용하게 두고 결과가 중심이 되도록 정리했습니다.
+            버튼은 하나의 파란 액센트만 사용하고, 화면은 밝은 타일과 어두운 타일로 나눴습니다.
+          </p>
+          <div class="orchard">
+            <span>사과 공</span>
+            <span>잎사귀 보너스</span>
+            <span>과수원 무드</span>
+          </div>
+          <div class="actions">
+            <button class="btn btn-primary" id="drawBtn">추첨 시작</button>
+            <button class="btn btn-secondary" id="resetBtn">초기화</button>
+          </div>
+        </div>
+      </section>
+
+      <section class="content">
+        <section class="tile tile-dark">
+          <h2 class="section-title">당첨 번호</h2>
+          <p class="section-copy">추첨을 누르면 번호 6개와 보너스 1개가 차례로 나타납니다. 메인 결과는 어두운 타일 위에서 더 또렷하게 보이도록 구성했어요.</p>
+          <div class="balls" id="balls"></div>
+          <div class="result" id="status">아직 추첨하지 않았습니다.</div>
+          <div class="summary" id="summary">설치 없이 바로 열 수 있는 순수 HTML 버전입니다.</div>
+        </section>
+
+        <aside class="tile tile-light tile-parchment">
+          <div class="history-card">
+            <h2>최근 결과</h2>
+            <div class="history-list" id="history"></div>
+          </div>
+          <div class="chat-card">
+            <div class="chat-head">
+              <h2 class="chat-title">챗봇</h2>
+              <div class="chat-status">로컬 도움말 봇</div>
+            </div>
+            <div class="chat-log" id="chatLog" aria-live="polite"></div>
+            <form class="chat-form" id="chatForm">
+              <input class="chat-input" id="chatInput" type="text" placeholder="예: 추천 번호 알려줘" autocomplete="off" />
+              <button class="chat-send" type="submit">전송</button>
+            </form>
+          </div>
+        </aside>
+      </section>
+    </main>
+
+    <footer class="footer">
+      <div class="footer-inner">
+        Apple 문서의 핵심만 반영한 간결한 UI입니다. 밝은 캔버스, 어두운 타일, 하나의 파란 액센트, 낮은 크롬 밀도를 유지했습니다.
+      </div>
+    </footer>
+  </div>
+
+  <script>
+    const ballsEl = document.getElementById('balls');
+    const statusEl = document.getElementById('status');
+    const historyEl = document.getElementById('history');
+    const chatLogEl = document.getElementById('chatLog');
+    const chatFormEl = document.getElementById('chatForm');
+    const chatInputEl = document.getElementById('chatInput');
+    const summaryEl = document.getElementById('summary');
+    const drawBtn = document.getElementById('drawBtn');
+    const resetBtn = document.getElementById('resetBtn');
+    const HISTORY_KEY = 'lotto-history-v2';
+    let history = JSON.parse(localStorage.getItem(HISTORY_KEY) || '[]');
+    const chatHistory = [];
+
+    function randUniqueNumbers(count, max) {
+      const nums = Array.from({ length: max }, (_, i) => i + 1);
+      for (let i = nums.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [nums[i], nums[j]] = [nums[j], nums[i]];
+      }
+      return nums.slice(0, count).sort((a, b) => a - b);
+    }
+
+    function renderHistory() {
+      historyEl.innerHTML = '';
+      if (history.length === 0) {
+        historyEl.innerHTML = '<div class="history-item">아직 기록이 없습니다.</div>';
+        return;
+      }
+      history.slice(0, 5).forEach((item, index) => {
+        const div = document.createElement('div');
+        div.className = 'history-item';
+        div.innerHTML = `
+          <strong>${index + 1}회차</strong>
+          <div class="chips">
+            ${item.numbers.map(n => `<span class="chip">${n}</span>`).join('')}
+            <span class="chip blue">B ${item.bonus}</span>
+          </div>
+        `;
+        historyEl.appendChild(div);
+      });
+    }
+
+    function resetBalls() {
+      ballsEl.innerHTML = '';
+      for (let i = 0; i < 6; i++) {
+        const ball = document.createElement('div');
+        ball.className = 'ball';
+        ball.textContent = '?';
+        ballsEl.appendChild(ball);
+      }
+    }
+
+    function addChatMessage(text, role) {
+      const bubble = document.createElement('div');
+      bubble.className = `bubble ${role}`;
+      bubble.textContent = text;
+      chatLogEl.appendChild(bubble);
+      chatLogEl.scrollTop = chatLogEl.scrollHeight;
+    }
+
+    function draw() {
+      drawBtn.disabled = true;
+      drawBtn.style.opacity = '0.72';
+      statusEl.textContent = '추첨 중...';
+      summaryEl.textContent = '로컬에서 번호를 뽑는 중...';
+
+      const picked = randUniqueNumbers(7, 45);
+      const numbers = picked.slice(0, 6);
+      const bonus = picked[6];
+      const balls = [...ballsEl.children];
+
+      balls.forEach(ball => {
+        ball.className = 'ball';
+        ball.textContent = '?';
+      });
+
+      numbers.forEach((num, index) => {
+        setTimeout(() => {
+          balls[index].textContent = num;
+          balls[index].classList.add('primary', 'revealed');
+          if (index === 5) {
+            const bonusBall = document.createElement('div');
+            bonusBall.className = 'ball bonus revealed';
+            bonusBall.textContent = bonus;
+            ballsEl.appendChild(bonusBall);
+
+            statusEl.textContent = `당첨 번호: ${numbers.join(', ')} / 보너스: ${bonus}`;
+            history.unshift({ numbers, bonus, at: Date.now() });
+            history = history.slice(0, 20);
+            localStorage.setItem(HISTORY_KEY, JSON.stringify(history));
+            renderHistory();
+            summaryEl.textContent = `당첨 번호가 기록되었습니다. ${numbers.join(', ')} / 보너스 ${bonus}`;
+            drawBtn.disabled = false;
+            drawBtn.style.opacity = '1';
+          }
+        }, 350 * (index + 1));
+      });
+
+      setTimeout(() => {
+        const existingBonus = [...ballsEl.children].find(el => el.classList.contains('bonus'));
+        if (existingBonus) existingBonus.remove();
+      }, 350 * 7 + 500);
+    }
+
+    drawBtn.addEventListener('click', draw);
+    resetBtn.addEventListener('click', () => {
+      history = [];
+      localStorage.removeItem(HISTORY_KEY);
+      resetBalls();
+      renderHistory();
+      statusEl.textContent = '초기화되었습니다.';
+      summaryEl.textContent = '설치 없이 바로 열 수 있는 순수 HTML 버전입니다.';
+    });
+
+    chatFormEl.addEventListener('submit', (event) => {
+      event.preventDefault();
+      const message = chatInputEl.value;
+      if (!message.trim()) return;
+      addChatMessage(message, 'user');
+      chatHistory.push({ role: 'user', content: message });
+      chatInputEl.value = '';
+      addChatMessage('생각 중...', 'bot');
+      fetch('/api/chat', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ message, history: chatHistory }),
+      })
+        .then((response) => response.json().then((data) => ({ ok: response.ok, data })))
+        .then(({ ok, data }) => {
+          const bubbles = [...chatLogEl.querySelectorAll('.bubble.bot')];
+          const lastBubble = bubbles[bubbles.length - 1];
+          if (lastBubble) lastBubble.remove();
+          const reply = ok ? data.reply : '챗봇 응답을 가져오지 못했어요.';
+          addChatMessage(reply, 'bot');
+          chatHistory.push({ role: 'assistant', content: reply });
+        })
+        .catch(() => {
+          const bubbles = [...chatLogEl.querySelectorAll('.bubble.bot')];
+          const lastBubble = bubbles[bubbles.length - 1];
+          if (lastBubble) lastBubble.remove();
+          addChatMessage('챗봇 응답을 가져오지 못했어요.', 'bot');
+        });
+    });
+
+    resetBalls();
+    renderHistory();
+    addChatMessage('안녕! 나는 로컬 도움말 봇이야. "추천 번호"라고 물어보면 바로 답해줄게.', 'bot');
+  </script>
+</body>
+</html>

@@ -1,0 +1,17 @@
+.env
+.env.*
+*.sqlite
+*.sqlite-shm
+*.sqlite-wal
+auth.json
+cap_sid
+installation_id
+session_index.jsonl
+sessions/
+skills/
+tmp/
+.tmp/
+.sandbox/
+.sandbox-bin/
+.sandbox-secrets/
+.personality_migration
